@@ -1,0 +1,72 @@
+Name: setup.machine-freebsd
+Requires: \
+	standard/setup.feature-myx.common \
+	
+
+Provides: \
+	standard/setup.machine-freebsd \
+	\
+	image-install:exec-update-before:host/install/standard-freebsd-machine.0.prepare.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.os-commands.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.resolv.conf.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.cron.d.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.devd.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.trusted-ca.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.sudoers.d.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.os-services-rc.d.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.ipfw.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.syslog.d.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.newsyslog.conf.d.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.main.txt \
+	image-install:exec-update-after:host/install/standard-freebsd-machine.2.main.after.txt \
+	\
+	image-install:context-variable:OS_PACKAGES:insert:ca_root_nss \
+	image-install:context-variable:OS_PACKAGES:insert:bash \
+	image-install:context-variable:OS_PACKAGES:insert:sudo \
+	image-install:context-variable:OS_PACKAGES:insert:rsync \
+	image-install:context-variable:OS_PACKAGES:insert:curl \
+	image-install:context-variable:OS_PACKAGES:insert:wget \
+	image-install:context-variable:OS_PACKAGES:insert:jq \
+	image-install:context-variable:OS_PACKAGES:insert:ripgrep \
+	image-install:context-variable:OS_PACKAGES:insert:ncdu \
+	image-install:context-variable:OS_PACKAGES:insert:fzf \
+	\
+	image-install:context-variable:MDCI_FILES_PATH:define:/usr/local/mdci-files \
+	\
+	image-prepare:sync-source-files:**:data/os-commands:os-commands \
+	image-install:deploy-sync-files:os-commands:/usr/local/mdci-files/os-commands \
+	\
+	image-prepare:sync-source-files:**:data/resolv.conf:resolv.conf \
+	image-install:deploy-sync-files:resolv.conf:/usr/local/mdci-files/resolv.conf \
+	\
+	image-prepare:sync-source-files:**:data/devd:devd \
+	image-install:deploy-sync-files:devd:/usr/local/mdci-files/devd \
+	\
+	image-prepare:sync-source-files:**:data/trusted-ca:trusted-ca \
+	image-install:deploy-sync-files:trusted-ca:/usr/local/mdci-files/trusted-ca \
+	\
+	image-prepare:sync-source-files:**:data/os-services-rc.d:os-services-rc.d \
+	image-install:deploy-sync-files:os-services-rc.d:/usr/local/mdci-files/os-services-rc.d \
+	\
+	image-prepare:sync-source-files:**:data/ipfw:ipfw \
+	image-install:deploy-sync-files:ipfw:/usr/local/mdci-files/ipfw \
+	\
+	image-prepare:sync-source-files:**:data/ipfw.d:ipfw.d \
+	image-install:deploy-sync-files:ipfw.d:/usr/local/mdci-files/ipfw.d \
+	\
+	image-prepare:sync-source-files:**:data/syslog.d:syslog.d \
+	image-install:deploy-sync-files:syslog.d:/usr/local/mdci-files/syslog.d \
+	\
+	image-prepare:sync-source-files:**:data/newsyslog.conf.d:newsyslog.conf.d \
+	image-install:deploy-sync-files:newsyslog.conf.d:/usr/local/mdci-files/newsyslog.conf.d \
+	\
+	image-prepare:sync-source-files:**:data/sudoers.d:sudoers.d \
+	image-install:deploy-sync-files:sudoers.d:/usr/local/mdci-files/sudoers.d \
+	\
+	image-prepare:sync-source-files:**:data/cron.d:cron.d \
+	image-install:deploy-sync-files:cron.d:/usr/local/mdci-files/cron.d \
+	\
+
+Keywords: \
+	freebsd \
+	freebsd-machine \

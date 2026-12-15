@@ -1,0 +1,62 @@
+pipeline:
+  inputs:
+    - name: tail
+      tag: logs.fluent-bit-log
+      path: /var/log/fluent_bit/fluent_bit.log
+      db: /var/tmp/fluent-bit-state/fluent-bit-log.db
+      inotify_watcher: off
+      storage.type: filesystem
+      path_key: log_filename
+      skip_empty_lines: true
+      skip_long_lines: true
+      read_from_head: true
+      truncate_long_lines: true
+      multiline.parser: fluent-bit-log-multiline
+      processors:
+        logs:
+          # - name: multiline
+          #   emitter_name: fluent-bit-log-emitter
+          #   multiline.key_content: log
+          #   multiline.parser: fluent-bit-log-multiline
+
+          - name: parser
+            parser: fluent-bit-log
+            key_name: log
+            reserve_data: true
+
+          - name: content_modifier
+            action: insert
+            key: job
+            value: syslog
+
+          - name: content_modifier
+            action: insert
+            key: facility
+            value: fluentbit
+
+  filters:
+    - name: modify
+      match: logs.fluent-bit-log
+      condition: key_does_not_exist component
+      rename: level component
+
+    - name: modify
+      match: logs.fluent-bit-log
+      condition: key_does_not_exist level
+      add: level ERROR
+
+    - name: modify
+      match: logs.fluent-bit-log
+      condition: key_does_not_exist message
+      rename: log message
+
+  #   - name: parser
+  #     match: logs.fluent-bit-log
+  #     key_name: log
+  #     parser: fluent-bit-log
+  #     reserve_data: true
+
+  #   - name: modify
+  #     match: logs.fluent-bit-log
+  #     Add:
+  #       - job syslog

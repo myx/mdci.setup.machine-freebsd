@@ -1,0 +1,12 @@
+#!/bin/sh
+
+## ipfw tables sets
+if [ "${IPFW_TABLES_SETS:-NO}" = "YES" ]; then
+	myx.common lib/replaceLine /etc/sysctl.conf 'net.inet.ip.fw.tables_sets' 'net.inet.ip.fw.tables_sets=1'
+	## kldstat is exempt as a non-final member of the list; the sysctl is not.
+	kldstat -q -m ipfw && sysctl net.inet.ip.fw.tables_sets=1 || true
+else
+	myx.common lib/replaceLine /etc/sysctl.conf 'net.inet.ip.fw.tables_sets' ''
+	kldstat -q -m ipfw && sysctl net.inet.ip.fw.tables_sets=0 || true
+fi
+## /ipfw tables sets

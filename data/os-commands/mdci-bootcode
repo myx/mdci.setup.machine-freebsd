@@ -1,0 +1,231 @@
+#!/bin/sh
+#
+#   mdci-bootcode            <- Silent exit 0 if OK. Single-line string and exit 10 if outdated.
+#   mdci-bootcode --update   <- Upgrades and displays logs if outdated.
+#
+
+if [ "$(id -u)" -ne 0 ]; then
+	echo "Error: This script must be run as root." >&2
+	exit 1
+fi
+
+DO_UPDATE=0
+if [ "$1" = "--update" ]; then
+	DO_UPDATE=1
+fi
+
+if sysctl -a | grep -q "machdep.bootmethod"; then
+	BOOT_METHOD=$(sysctl -n machdep.bootmethod)
+elif sysctl -a | grep -q "hw.efi"; then
+	BOOT_METHOD="UEFI"
+else
+	BOOT_METHOD="BIOS"
+fi
+
+get_hash() {
+	_target="$1"
+	_skip="$2"
+	_count="$3"
+	
+	if [ "$_skip" -eq 0 ] ; then
+		if [ "$_count" -eq 446 ]; then
+			dd if="$_target" bs=512 count=1 2>/dev/null | head -c 446 | md5
+		else
+			_blocks=$(( (_count + 511) / 512 ))
+			dd if="$_target" bs=512 count="$_blocks" 2>/dev/null | head -c "$_count" | md5
+		fi
+	else
+		dd if="$_target" skip="$_skip" count="$_count" bs=1 2>/dev/null | md5
+	fi
+}
+
+OUTDATED_FOUND=0
+UPDATED_ANY=0
+LOG_SUMMARY=""
+
+append_summary() {
+	if [ -z "$LOG_SUMMARY" ]; then
+		LOG_SUMMARY="$1"
+	else
+		LOG_SUMMARY="${LOG_SUMMARY}, $1"
+	fi
+}
+
+# 1. UEFI Tracking Layer
+ALL_ESPS=$(gpart show -p 2>/dev/null | awk '/efi/ {print $3}' | sed 's|/dev/||')
+
+if [ -n "$ALL_ESPS" ]; then
+	ARCH=$(uname -p)
+	case "$ARCH" in
+		amd64)   DEFAULT_EFI="bootx64.efi" ;;
+		aarch64|arm64) DEFAULT_EFI="bootaa64.efi" ;;
+		*)       DEFAULT_EFI="bootx64.efi" ;;
+	esac
+	
+	SOURCE_EFI="/boot/loader.efi"
+	SOURCE_HASH=$(md5 -q "$SOURCE_EFI")
+	TMP_MOUNT="/boot/efi_update_mnt"
+
+	for ESP in $ALL_ESPS; do
+		# Resolve any GEOM/GPT label mapping back to this partition device
+		_label=$(glabel status 2>/dev/null | awk -v dev="$ESP" '$3 == dev {print $1}')
+		
+		# Check mount -p for the raw device name, full path, or resolved label string
+		if [ -n "$_label" ]; then
+			CURRENT_MOUNT=$(mount -p | awk -v dev="$ESP" -v lbl="$_label" '$1 ~ dev || $1 ~ lbl {print $2; exit}')
+		else
+			CURRENT_MOUNT=$(mount -p | awk -v dev="$ESP" '$1 ~ dev {print $2; exit}')
+		fi
+		
+		MNT_CLEANUP=0
+		if [ -n "$CURRENT_MOUNT" ]; then
+			EFI_MOUNT="$CURRENT_MOUNT"
+		else
+			mkdir -p "$TMP_MOUNT"
+			if mount -p | grep -q " $TMP_MOUNT "; then umount -f "$TMP_MOUNT" 2>/dev/null; fi
+			if ! mount_msdosfs "/dev/$ESP" "$TMP_MOUNT" 2>/dev/null; then
+				echo "[-] Error: Failed to mount /dev/$ESP to check UEFI status." >&2
+				OUTDATED_FOUND=1
+				append_summary "UEFI: /dev/$ESP (Mount Failed)"
+				continue
+			fi
+			EFI_MOUNT="$TMP_MOUNT"
+			MNT_CLEANUP=1
+		fi
+		
+		TARGET_VND="$EFI_MOUNT/efi/freebsd/loader.efi"
+		TARGET_DEF="$EFI_MOUNT/efi/boot/$DEFAULT_EFI"
+		
+		if [ -f "$TARGET_VND" ]; then
+			if [ "$(md5 -q "$TARGET_VND")" != "$SOURCE_HASH" ]; then
+				OUTDATED_FOUND=1
+				append_summary "UEFI: /dev/$ESP (Vendor Outdated)"
+				if [ "$DO_UPDATE" -eq 1 ]; then
+					echo "[!] Updating /dev/$ESP Vendor Boot Loader..."
+					cp "$SOURCE_EFI" "$TARGET_VND"
+					UPDATED_ANY=1
+				fi
+			fi
+		else
+			OUTDATED_FOUND=1
+			append_summary "UEFI: /dev/$ESP (Vendor Missing)"
+			if [ "$DO_UPDATE" -eq 1 ]; then
+				echo "[!] Deploying missing /dev/$ESP Vendor Boot Loader..."
+				mkdir -p "$(dirname "$TARGET_VND")"
+				cp "$SOURCE_EFI" "$TARGET_VND"
+				UPDATED_ANY=1
+			fi
+		fi
+		
+		if [ -f "$TARGET_DEF" ]; then
+			if [ "$(md5 -q "$TARGET_DEF")" != "$SOURCE_HASH" ]; then
+				OUTDATED_FOUND=1
+				append_summary "UEFI: /dev/$ESP (Fallback Outdated)"
+				if [ "$DO_UPDATE" -eq 1 ]; then
+					echo "[!] Updating /dev/$ESP Default Fallback Loader..."
+					cp "$SOURCE_EFI" "$TARGET_DEF"
+					UPDATED_ANY=1
+				fi
+			fi
+		else
+			OUTDATED_FOUND=1
+			append_summary "UEFI: /dev/$ESP (Fallback Missing)"
+			if [ "$DO_UPDATE" -eq 1 ]; then
+				echo "[!] Deploying missing /dev/$ESP Fallback Loader..."
+				mkdir -p "$(dirname "$TARGET_DEF")"
+				cp "$SOURCE_EFI" "$TARGET_DEF"
+				UPDATED_ANY=1
+			fi
+		fi
+		
+		if [ "$MNT_CLEANUP" -eq 1 ]; then
+			umount "$EFI_MOUNT"
+			rmdir "$EFI_MOUNT" 2>/dev/null
+		fi
+	done
+fi
+
+# 2. BIOS / Legacy Tracking Layer
+DISKS=$(gpart show 2>/dev/null | awk '/^=>/ {print $4}' | grep -v -E '[s|p][0-9]+' | sort -u)
+
+if [ -n "$DISKS" ]; then
+	for DISK in $DISKS; do
+		SCHEME=$(gpart show "$DISK" | awk '/^=>/ {print $5}')
+		
+		if [ "$SCHEME" = "GPT" ]; then
+			BOOT_INDEX=$(gpart show "$DISK" | awk '/freebsd-boot/ {print $3}')
+			BOOT_BLOCKS=$(gpart show "$DISK" | awk '/freebsd-boot/ {print $2}')
+			[ -z "$BOOT_BLOCKS" ] && BOOT_BLOCKS=0
+			if [ -z "$BOOT_INDEX" ]; then continue; fi
+
+			if gpart show "$DISK" | grep -q "freebsd-zfs"; then
+				BOOT_FILE="/boot/gptzfsboot"; FS_TYPE="ZFS"
+			else
+				BOOT_FILE="/boot/gptboot"; FS_TYPE="UFS"
+			fi
+			
+			FILE_SIZE=$(stat -f %z "$BOOT_FILE")
+			REQUIRED_BLOCKS=$(( (FILE_SIZE + 511) / 512 ))
+
+			if [ "$BOOT_BLOCKS" -lt "$REQUIRED_BLOCKS" ]; then
+				[ "$DO_UPDATE" -eq 1 ] && echo "[-] Error: Partition ${DISK}p${BOOT_INDEX} too small (${BOOT_BLOCKS} blocks) for $FS_TYPE bootcode (${REQUIRED_BLOCKS} blocks required)."
+				continue
+			fi
+			
+			PARTITION="${DISK}p${BOOT_INDEX}"
+			if [ "$(get_hash "/dev/$PARTITION" 0 "$FILE_SIZE")" != "$(get_hash "$BOOT_FILE" 0 "$FILE_SIZE")" ]; then
+				OUTDATED_FOUND=1
+				append_summary "BIOS-GPT-$FS_TYPE: $DISK OUTDATED"
+				if [ "$DO_UPDATE" -eq 1 ]; then
+					echo "[!] Upgrading $DISK (GPT-$FS_TYPE) boot loaders..."
+					gpart bootcode -b /boot/pmbr -p "$BOOT_FILE" -i "$BOOT_INDEX" "$DISK"
+					UPDATED_ANY=1
+				fi
+			fi
+			
+		elif [ "$SCHEME" = "MBR" ]; then
+			SLICE_INDEX=$(gpart show "$DISK" | awk '/freebsd/ && /active/ {print $3}')
+			[ -z "$SLICE_INDEX" ] && SLICE_INDEX=$(gpart show "$DISK" | awk '/freebsd/ {print $3; exit}')
+			if [ -z "$SLICE_INDEX" ]; then continue; fi
+			
+			SLICE_NAME="${DISK}s${SLICE_INDEX}"
+			if gpart show "$SLICE_NAME" 2>/dev/null | grep -q "freebsd-zfs"; then
+				BOOT_FILE="/boot/zfsboot"; FS_TYPE="ZFS"
+			else
+				BOOT_FILE="/boot/boot"; FS_TYPE="UFS"
+			fi
+			
+			MBR_NEED_UPDATE=0; SLICE_NEED_UPDATE=0
+			[ "$(get_hash "/dev/$DISK" 0 446)" != "$(get_hash "/boot/mbr" 0 446)" ] && MBR_NEED_UPDATE=1
+			[ "$(get_hash "/dev/$SLICE_NAME" 0 512)" != "$(get_hash "$BOOT_FILE" 0 512)" ] && SLICE_NEED_UPDATE=1
+			
+			if [ "$MBR_NEED_UPDATE" -eq 1 ] || [ "$SLICE_NEED_UPDATE" -eq 1 ]; then
+				OUTDATED_FOUND=1
+				append_summary "BIOS-MBR-$FS_TYPE: $DISK OUTDATED"
+				if [ "$DO_UPDATE" -eq 1 ]; then
+					echo "[!] Upgrading $DISK (MBR-$FS_TYPE) boot components..."
+					[ "$MBR_NEED_UPDATE" -eq 1 ] && gpart bootcode -b /boot/mbr "$DISK"
+					[ "$SLICE_NEED_UPDATE" -eq 1 ] && gpart bootcode -b "$BOOT_FILE" "$SLICE_NAME"
+					UPDATED_ANY=1
+				fi
+			fi
+		fi
+	done
+fi
+
+# 3. Output Logic
+if [ "$DO_UPDATE" -eq 0 ]; then
+	if [ "$OUTDATED_FOUND" -eq 1 ]; then
+		echo "STATUS=OUTDATED ARCH=$(uname -m) METHOD=$BOOT_METHOD DETAILS=\"$LOG_SUMMARY\""
+		exit 10
+	else
+		exit 0
+	fi
+else
+	if [ "$UPDATED_ANY" -eq 1 ]; then
+		echo "[SUCCESS] Bootloaders updated. Please schedule: shutdown -r now"
+	else
+		echo "[INFO] No work needed. All targets matched system versions."
+	fi
+	exit 0
+fi

@@ -1,0 +1,25 @@
+pipeline:
+  inputs:
+    - name: tail
+      tag: logs.maillog
+      path: /var/log/maillog
+      parser: rfc3164
+      db: /var/tmp/fluent-bit-state/maillog.db
+      inotify_watcher: off
+      storage.type: filesystem
+      path_key: log_filename
+      skip_empty_lines: true
+      skip_long_lines: true
+      read_from_head: true
+      truncate_long_lines: true
+
+  filters:
+    - name: modify
+      match: logs.maillog
+      Add:
+        - job syslog
+
+    - name: modify
+      match: logs.maillog
+      Remove:
+        - log_host

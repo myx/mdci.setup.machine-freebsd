@@ -1,0 +1,9 @@
+#!/bin/sh
+
+CRON_PATH="${MDCI_FILES_PATH}/cron.d"
+
+mkdir -p /usr/local/etc/cron.d
+if [ -d "${CRON_PATH}" ]; then
+	echo "contracts:cron.d: 🔁 syncing files..." >&2
+	rsync -rltOoDi --exclude=README.md --chmod=ugo=r --chown=root:wheel "${CRON_PATH}/" "/usr/local/etc/cron.d/"
+fi

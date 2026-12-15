@@ -1,0 +1,13 @@
+#!/bin/sh
+
+NEWSYSLOG_PATH="${MDCI_FILES_PATH}/newsyslog.conf.d"
+
+if [ -d "${NEWSYSLOG_PATH}" ]; then
+	echo "contracts:newsyslog.conf.d: 🔁 syncing files..." >&2
+	rsync -rltOoDi --exclude=README.md --chmod=u=rw,go=r --chown=root:wheel "${NEWSYSLOG_PATH}/" "/usr/local/etc/newsyslog.conf.d/"
+fi
+
+## Unguarded on purpose. Measured on FreeBSD 15.1: `service <svc> restart`
+## returns 0 whether or not the service was running, so a failure here is a
+## real one and should stop the deploy. Only `reload` returns non-zero.
+service newsyslog restart

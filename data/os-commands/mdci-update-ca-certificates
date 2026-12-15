@@ -1,0 +1,30 @@
+#!/bin/sh
+
+CERTS_USR_FOLDER=/usr/local/share/certs
+CERTS_SYS_LINKS=/etc/ssl/certs
+CERTS_SYS_FILE="$CERTS_USR_FOLDER"/ca-root-nss.crt
+CERTS_MDCI_FILE="$CERTS_USR_FOLDER"/mdci-custom-certs.pem
+
+mkdir -p "$CERTS_USR_FOLDER"
+
+CERTS_PATHS=$(find $CERTS_USR_FOLDER -name '*-*-root-ca.crt')
+
+cat "$CERTS_SYS_FILE" $CERTS_PATHS > "$CERTS_MDCI_FILE"
+
+chown -R root:wheel "$CERTS_USR_FOLDER"
+chmod -R ugo=r "$CERTS_USR_FOLDER"
+chmod ugo+rx "$CERTS_USR_FOLDER"
+
+for ITEM in $CERTS_PATHS; do
+    echo "Linking root ca: $ITEM" >&2
+    HASH_LINK="$CERTS_SYS_LINKS"/`openssl x509 -noout -hash -in "$ITEM"`.0
+    if [ ! -f "$HASH_LINK" ] ; then
+        ln -s "$ITEM" "$HASH_LINK"
+    fi
+done
+
+if [ -x "$(which git)" ]; then
+    git config --system http.sslCAInfo "$CERTS_MDCI_FILE" || true
+elif [ ! -f "/usr/local/etc/gitconfig" ]; then
+    printf "[http]\n\tsslCAInfo = $CERTS_MDCI_FILE\n" > /usr/local/etc/gitconfig
+fi

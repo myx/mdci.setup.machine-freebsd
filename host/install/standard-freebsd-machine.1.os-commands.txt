@@ -1,0 +1,10 @@
+#!/bin/sh
+
+OS_COMMANDS_PATH="${MDCI_FILES_PATH}/os-commands"
+
+if [ -d "${OS_COMMANDS_PATH}" ]; then
+	echo "contracts:os-commands: 🔁 syncing files..." >&2
+	rsync -rltOoDi --exclude=README.md --chmod=u=rwx,go=rx --chown=root:wheel "${OS_COMMANDS_PATH}/" "/usr/local/sbin/"
+	chown -R root /usr/local/sbin/
+	chmod -R ugo+rx /usr/local/sbin/
+fi

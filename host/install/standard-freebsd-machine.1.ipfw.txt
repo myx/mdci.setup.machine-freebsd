@@ -1,0 +1,25 @@
+#!/bin/sh
+
+IPFW_PATH="${MDCI_FILES_PATH}/ipfw"
+
+if [ -s "${IPFW_PATH}/ipfw-custom.sh" ]; then
+	cp -f "${IPFW_PATH}/ipfw-custom.sh" /usr/local/etc/ipfw-custom.sh
+	chown root:wheel /usr/local/etc/ipfw-custom.sh
+	chmod ug=rwx,o= /usr/local/etc/ipfw-custom.sh
+fi
+
+if [ -s "${IPFW_PATH}/ipfw-system.sh" ]; then
+	cp -f "${IPFW_PATH}/ipfw-system.sh" /usr/local/etc/ipfw-system.sh
+	chown root:wheel /usr/local/etc/ipfw-system.sh
+	chmod ug=rwx,o= /usr/local/etc/ipfw-system.sh
+fi
+
+IPFWD_PATH="${MDCI_FILES_PATH}/ipfw.d"
+
+mkdir -p /usr/local/etc/ipfw.d
+
+
+if [ -d "${IPFWD_PATH}" ]; then
+	echo "contracts:ipfw.d: 🔁 syncing files..." >&2
+	rsync -rltOoDi --exclude=README.md --chmod=u=rw,go=r --chown=root:wheel "${IPFWD_PATH}/" "/usr/local/etc/ipfw.d/"
+fi

@@ -1,0 +1,9 @@
+#!/bin/sh
+
+OS_SERVICES_PATH="${MDCI_FILES_PATH}/os-services-rc.d"
+
+mkdir -p /usr/local/etc/rc.d
+if [ -d "${OS_SERVICES_PATH}" ]; then
+	echo "contracts:os-services-rc.d: 🔁 syncing files..." >&2
+	rsync -rltOoDi --exclude=README.md --chmod=u=rwx,go=rx --chown=root:wheel "${OS_SERVICES_PATH}/" "/usr/local/etc/rc.d/"
+fi

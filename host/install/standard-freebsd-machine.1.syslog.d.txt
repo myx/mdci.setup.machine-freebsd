@@ -1,0 +1,13 @@
+#!/bin/sh
+
+SYSLOG_PATH="${MDCI_FILES_PATH}/syslog.d"
+
+if [ -d "${SYSLOG_PATH}" ]; then
+	echo "contracts:syslog.d: 🔁 syncing files..." >&2
+	rsync -rltOoDi --exclude=README.md --chmod=u=rw,go=r --chown=root:wheel "${SYSLOG_PATH}/" "/usr/local/etc/syslog.d/"
+fi
+
+## Tolerated, and measured on FreeBSD 15.1 rather than assumed: `reload`
+## against a stopped base service returns 1, where `restart` returns 0. That
+## split is why this line is guarded and the restart lines are not.
+service syslogd reload || true

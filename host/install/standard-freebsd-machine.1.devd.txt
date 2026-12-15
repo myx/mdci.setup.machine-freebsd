@@ -1,0 +1,12 @@
+#!/bin/sh
+
+DEVD_PATH="${MDCI_FILES_PATH}/devd"
+DEVD_SCRIPTS_PATH="${DEVD_PATH}/scripts"
+
+if [ -d "${DEVD_PATH}" ]; then
+	echo "contracts:dev.d: 🔁 syncing files..." >&2
+	rsync -rltOoDi --exclude=README.md --exclude=scripts --chmod=u=rwX,go=rX --chown=root:wheel "${DEVD_PATH}/" "/usr/local/etc/devd/"
+	if [ -d "${DEVD_SCRIPTS_PATH}" ]; then
+		rsync -rltOoDi --exclude=README.md --chmod=u=rwx,go=rx --chown=root:wheel "${DEVD_SCRIPTS_PATH}/" "/usr/local/libexec/devd/"
+	fi
+fi

@@ -1,0 +1,55 @@
+#!/bin/sh
+## Command thats ensures that ports tree exists and it is on quarterly branch
+
+REMOTE_URL=https://git.FreeBSD.org/ports.git
+PORTS_PATH=/usr/ports
+## if ports directory is not git-managed yet then remove it, we will fetch it later
+[ -d "$PORTS_PATH" ] && [ ! -d "$PORTS_PATH/.git" ] && rm -rdf "$PORTS_PATH"
+## get latest quarterly branch available, we need it to be in sync with pkg repo which is quarterly by default
+LATEST_QUARTERLY_BRANCH=$(git ls-remote --heads --refs --exit-code --sort=-v:refname $REMOTE_URL | grep -E 'refs/heads/[0-9]{4}Q[0-9]' | head -1 | cut -d/ -f3)
+if [ ! -d "$PORTS_PATH" ]; then
+    git clone --depth 1 -b "$LATEST_QUARTERLY_BRANCH" $REMOTE_URL "$PORTS_PATH"
+else
+    git -C "$PORTS_PATH" reset --hard
+fi
+CURRENT_BRANCH=$(git -C "$PORTS_PATH" branch --show-current)
+if [ "$CURRENT_BRANCH" != "$LATEST_QUARTERLY_BRANCH" ]; then
+    ## set to the latest branch
+    git -C "$PORTS_PATH" remote set-branches origin $LATEST_QUARTERLY_BRANCH
+    ## fetch it
+    git -C "$PORTS_PATH" fetch --shallow-since=1 --prune --prune-tags --no-tags origin heads/$LATEST_QUARTERLY_BRANCH
+    ## check if 'pkg' repo already build for new branch
+    ## PS: it is better to get current quarter right from pkg so we are never out of sync, the best way found is to check last build commit
+    BUILDS_JSON="$(curl --retry 10 --retry-delay 10 --retry-all-errors 'https://pkg-status.freebsd.org/api/1/builds?type=package&latest=False')"
+    BUILDS_JSON_RETVAL=$?
+    SKIP_SWITCH="no"
+    if [ "$BUILDS_JSON_RETVAL" != 0 ]; then
+        echo "Could not get json data about builds" >&2
+        SKIP_SWITCH="yes"
+    else
+        LASTBUILDCOMMIT="$(echo "$BUILDS_JSON" | jq -r '[ .builds[] | select(.status == "done:") | select(.ptname == "quarterly") | select(.jailname | match("'$(freebsd-version -u | cut -d'-' -f1 | tr -d '.')$(uname -m)'$")) ] | sort_by(.jailname) | .[-1] | .buildname')"
+        LASTBUILDCOMMIT_RETVAL=$?
+        if [ "$LASTBUILDCOMMIT_RETVAL" != 0 ] || [ -z "$LASTBUILDCOMMIT" ] || [ "$LASTBUILDCOMMIT" = "null" ]; then
+            echo "Could not parse json data about builds" >&2
+            SKIP_SWITCH="yes"
+        fi
+    fi
+    if [ "$SKIP_SWITCH" != "yes" ] && git -C "$PORTS_PATH" merge-base --is-ancestor $LASTBUILDCOMMIT origin/$LATEST_QUARTERLY_BRANCH 2>/dev/null; then
+        ## shorten git history
+        git -C "$PORTS_PATH" fetch --depth=1 --prune --prune-tags --no-tags origin heads/$LATEST_QUARTERLY_BRANCH
+        ## checkout and track it
+        git -C "$PORTS_PATH" -c advice.detachedHead=false checkout origin/$LATEST_QUARTERLY_BRANCH
+        git -C "$PORTS_PATH" checkout --track origin/$LATEST_QUARTERLY_BRANCH
+        ## remove old branch
+        git -C "$PORTS_PATH" branch -D $CURRENT_BRANCH
+        ## clean after switch
+        git -C "$PORTS_PATH" reflog expire --expire=now --all
+        git -C "$PORTS_PATH" gc --prune=now
+        echo "Switched to '$LATEST_QUARTERLY_BRANCH' branch" >&2
+        exit 0
+    else
+        echo "Too early for '$LATEST_QUARTERLY_BRANCH' branch" >&2
+    fi
+fi
+git -C "$PORTS_PATH" pull --rebase --prune --no-tags # --depth=1 # 'error: Could not read 89c9e68f15d23824f2d778c3acc526bd7a008593' sometimes commits refer to something outside?
+echo "Currently on '$CURRENT_BRANCH' branch" >&2

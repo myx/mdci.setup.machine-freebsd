@@ -1,0 +1,10 @@
+#!/bin/sh
+
+RESOLV_DIR_PATH="${MDCI_FILES_PATH}/resolv.conf"
+RESOLV_FILE_PATH="${RESOLV_DIR_PATH}/resolv.conf"
+
+if [ -s "${RESOLV_FILE_PATH}" ]; then
+	cp -f ${RESOLV_FILE_PATH} /etc/resolv.conf
+	chown root:wheel /etc/resolv.conf
+	chmod u=rw,go=r /etc/resolv.conf
+fi

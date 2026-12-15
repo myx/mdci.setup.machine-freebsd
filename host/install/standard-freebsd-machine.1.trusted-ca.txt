@@ -1,0 +1,16 @@
+#!/bin/sh
+
+MDCI_TRUSTED_CA="${MDCI_FILES_PATH}/trusted-ca"
+
+mkdir -p /usr/local/share/certs/
+
+echo "contracts:trusted-ca: 🔁 removing old files..." >&2
+find /usr/local/share/certs/ \( -name '*-*-root-ca.crt' -o -name '*-custom-certs.pem' \) -exec rm -f {} +
+
+if [ -d "${MDCI_TRUSTED_CA}" ]; then
+	echo "contracts:trusted-ca: 🔁 syncing files..." >&2
+	find "${MDCI_TRUSTED_CA}" -name '*-*-root-ca.crt' -type f -print0 | xargs -0 -I'{}' -- cp -f '{}' /usr/local/share/certs/
+	find /usr/local/share/certs/ -name '*-*-root-ca.crt' -exec chown root:wheel {} + -exec chmod ugo=r {} +
+fi
+
+mdci-update-ca-certificates

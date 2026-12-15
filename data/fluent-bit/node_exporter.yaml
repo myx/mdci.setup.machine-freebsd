@@ -1,0 +1,13 @@
+pipeline:
+  inputs:
+    - name: prometheus_scrape
+      tag: metrics.node_exporter
+      host: 127.0.0.1
+      port: 9100
+      metrics_path: /metrics
+      scrape_interval: 15s
+      threaded: true
+      processors:
+        metrics:
+          - name: labels
+            insert: job node
