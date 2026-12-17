@@ -28,7 +28,7 @@ if [ "$FREEBSD_PKG_LATEST" = "YES" ]; then
     printf '%s\n' \
         '# >>> mdci pkg-latest >>>' \
         'FreeBSD-ports:       { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' \
-        'FreeBSD-ports-kmods: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' \
+        'FreeBSD-ports-kmods: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/kmods_latest_${VERSION_MINOR}" }' \
         '# <<< mdci pkg-latest <<<' \
         >> "$FREEBSD_REPO_CONF"
 fi
