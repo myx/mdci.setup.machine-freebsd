@@ -13,6 +13,8 @@ myx.common lib/setSysctlConf net.inet.tcp.keepcnt   --shrink 3
 
 ## Prefer IPv4
 sysrc ip6addrctl_policy="ipv4_prefer"
+sysrc sshd_oomprotect="YES"
+sysrc syslogd_oomprotect="YES"
 service ip6addrctl restart
 ##
 
