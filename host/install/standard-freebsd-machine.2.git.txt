@@ -1,0 +1,10 @@
+#!/bin/sh
+
+## Git system config
+if which -s git; then
+	echo "Setting up 'git'..."
+	git config --system http.timeout 15
+	git config --system http.lowSpeedLimit 1024
+	git config --system http.lowSpeedTime 20
+fi
+##

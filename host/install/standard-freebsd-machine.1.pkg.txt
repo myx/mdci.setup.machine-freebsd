@@ -1,0 +1,6 @@
+#!/bin/sh
+
+## myx.common installs OS_PACKAGES where a service brought it, the floor otherwise
+if ! command -v myx.common > /dev/null 2>&1 && [ -n "${OS_PACKAGES:-}" ] ; then
+	env ASSUME_ALWAYS_YES=yes pkg install -y $( echo "$OS_PACKAGES" | tr '\n' ' ' )
+fi

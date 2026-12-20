@@ -1,0 +1,7 @@
+#!/bin/sh
+
+if command -v myx.common > /dev/null 2>&1 ; then
+	myx.common setup/completion # for 'root', sorry
+else
+	echo "⚠️ freebsd floor: myx.common is not installed, root completion skipped" >&2
+fi

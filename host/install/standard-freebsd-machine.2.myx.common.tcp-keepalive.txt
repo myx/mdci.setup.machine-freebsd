@@ -1,0 +1,10 @@
+#!/bin/sh
+
+if command -v myx.common > /dev/null 2>&1 ; then
+	# tune TCP Keepalive settings
+	myx.common lib/setSysctlConf net.inet.tcp.keepidle  --shrink 65000
+	myx.common lib/setSysctlConf net.inet.tcp.keepintvl --shrink 13000
+	myx.common lib/setSysctlConf net.inet.tcp.keepcnt   --shrink 3
+else
+	echo "⚠️ freebsd floor: myx.common is not installed, TCP keepalive skipped" >&2
+fi

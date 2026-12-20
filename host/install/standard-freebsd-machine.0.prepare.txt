@@ -6,29 +6,5 @@ if [ "${MDCI_USER}" ] && id "${MDCI_USER}" >/dev/null 2>&1; then
     chown -R "${MDCI_USER}:${MDCI_USER}" "${MDCI_FILES_PATH}"
 fi
 
-# Disable offloads on VirtIO - it causes slow forwarding speed and so on
-myx.common lib/setLoaderConf hw.vtnet.csum_disable '"1"'
-myx.common lib/setLoaderConf hw.vtnet.lro_disable '"1"'
-myx.common lib/setLoaderConf hw.vtnet.tso_disable '"1"'
-
 # Ensure non root can execute bash
 chmod 755 /usr/local
-
-# Optionally switch FreeBSD pkg repos to the rolling 'latest' branch.
-# Gated per-project by FREEBSD_PKG_LATEST=YES. Idempotent; does not touch
-# other repo entries (e.g. FreeBSD-base on pkgbase hosts).
-FREEBSD_REPO_CONF=/usr/local/etc/pkg/repos/FreeBSD.conf
-
-# Remove any previous pkg-latest block, whichever name its markers carry
-[ -f "$FREEBSD_REPO_CONF" ] && \
-    sed -i '' '/# >>> [a-z]* pkg-latest >>>/,/# <<< [a-z]* pkg-latest <<</d' "$FREEBSD_REPO_CONF"
-
-if [ "$FREEBSD_PKG_LATEST" = "YES" ]; then
-    mkdir -p /usr/local/etc/pkg/repos
-    printf '%s\n' \
-        '# >>> mdci pkg-latest >>>' \
-        'FreeBSD-ports:       { url: "pkg+https://pkg.FreeBSD.org/${ABI}/latest" }' \
-        'FreeBSD-ports-kmods: { url: "pkg+https://pkg.FreeBSD.org/${ABI}/kmods_latest_${VERSION_MINOR}" }' \
-        '# <<< mdci pkg-latest <<<' \
-        >> "$FREEBSD_REPO_CONF"
-fi

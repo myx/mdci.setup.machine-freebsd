@@ -55,3 +55,9 @@ Sites deliberately left unguarded, each for a stated reason:
 
 - `project.inf` declares no sync for `data/fluent-bit/`, and no other project in this repo does. The files there do not reach the host through this floor.
 - Kept on purpose: the files are unfinished, and the plan is to ship machine logs to mlog with them.
+
+## Renamed install fragments
+
+Older entries here name fragments as they were then called.
+
+- `standard-ubuntu-machine.2.main.txt` is now `standard-ubuntu-machine.2.{timezone,base-packages,motd,git}.txt`.

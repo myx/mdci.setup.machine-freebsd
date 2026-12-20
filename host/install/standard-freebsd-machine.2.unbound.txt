@@ -1,0 +1,11 @@
+#!/bin/sh
+
+## enable local dns resolver
+if [ "${USE_LOCAL_DNS_RESOLVER:-NO}" = "YES" ]; then
+	sysrc local_unbound_enable="YES"
+	## The || protects the status call only; start is the last command in the
+	## list and is fully subject to set -e. Safe today only because this branch
+	## defaults to NO, which is incidental rather than intended.
+	service local_unbound status || service local_unbound start || true
+fi
+##

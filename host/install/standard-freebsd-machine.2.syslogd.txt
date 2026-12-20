@@ -1,0 +1,8 @@
+#!/bin/sh
+
+## by default disable syslogd network access
+if ! sysrc -a | grep -q syslogd_flags; then
+	sysrc syslogd_flags="-ss"
+	service syslogd restart
+fi
+##

@@ -1,0 +1,20 @@
+#!/bin/sh
+
+## ipfw tables sets
+## the kept setting is written with myx.common, which a service requires
+if command -v myx.common > /dev/null 2>&1 ; then
+	if [ "${IPFW_TABLES_SETS:-NO}" = "YES" ]; then
+		myx.common lib/replaceLine /etc/sysctl.conf 'net.inet.ip.fw.tables_sets' 'net.inet.ip.fw.tables_sets=1'
+	else
+		myx.common lib/replaceLine /etc/sysctl.conf 'net.inet.ip.fw.tables_sets' ''
+	fi
+else
+	echo "⚠️ freebsd floor: myx.common is not installed, ipfw tables_sets is not kept over a reboot" >&2
+fi
+if [ "${IPFW_TABLES_SETS:-NO}" = "YES" ]; then
+	## kldstat is exempt as a non-final member of the list; the sysctl is not.
+	kldstat -q -m ipfw && sysctl net.inet.ip.fw.tables_sets=1 || true
+else
+	kldstat -q -m ipfw && sysctl net.inet.ip.fw.tables_sets=0 || true
+fi
+## /ipfw tables sets

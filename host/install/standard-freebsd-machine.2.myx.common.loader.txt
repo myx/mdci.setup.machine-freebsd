@@ -1,0 +1,10 @@
+#!/bin/sh
+
+if command -v myx.common > /dev/null 2>&1 ; then
+	# Disable offloads on VirtIO - it causes slow forwarding speed and so on
+	myx.common lib/setLoaderConf hw.vtnet.csum_disable '"1"'
+	myx.common lib/setLoaderConf hw.vtnet.lro_disable '"1"'
+	myx.common lib/setLoaderConf hw.vtnet.tso_disable '"1"'
+else
+	echo "⚠️ freebsd floor: myx.common is not installed, VirtIO offload settings skipped" >&2
+fi

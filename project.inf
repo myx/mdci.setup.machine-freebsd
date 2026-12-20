@@ -1,12 +1,13 @@
 Name: setup.machine-freebsd
 Requires: \
-	standard/setup.feature-myx.common \
 	
 
 Provides: \
 	standard/setup.machine-freebsd \
 	\
 	image-install:exec-update-before:host/install/standard-freebsd-machine.0.prepare.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.0.repo.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.1.pkg.txt \
 	image-install:exec-update-before:host/install/standard-freebsd-machine.1.os-commands.txt \
 	image-install:exec-update-before:host/install/standard-freebsd-machine.1.resolv.conf.txt \
 	image-install:exec-update-before:host/install/standard-freebsd-machine.1.cron.d.txt \
@@ -17,8 +18,16 @@ Provides: \
 	image-install:exec-update-before:host/install/standard-freebsd-machine.1.ipfw.txt \
 	image-install:exec-update-before:host/install/standard-freebsd-machine.1.syslog.d.txt \
 	image-install:exec-update-before:host/install/standard-freebsd-machine.1.newsyslog.conf.d.txt \
-	image-install:exec-update-before:host/install/standard-freebsd-machine.2.main.txt \
-	image-install:exec-update-after:host/install/standard-freebsd-machine.2.main.after.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.myx.common.loader.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.myx.common.updates.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.myx.common.completion.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.myx.common.sshd.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.myx.common.tcp-keepalive.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.ipv4.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.syslogd.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.unbound.txt \
+	image-install:exec-update-before:host/install/standard-freebsd-machine.2.git.txt \
+	image-install:exec-update-after:host/install/standard-freebsd-machine.2.ipfw-tables-sets.after.txt \
 	\
 	image-install:context-variable:OS_PACKAGES:insert:ca_root_nss \
 	image-install:context-variable:OS_PACKAGES:insert:bash \
